@@ -1,0 +1,15 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Mathoverflow501336.mathoverflow_501336",
+    "Mathoverflow501336.differentiable_of_comp_surjective",
+    "Mathoverflow501336.differentiableOn_of_comp_surjective"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

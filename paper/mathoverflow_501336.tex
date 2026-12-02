@@ -1,0 +1,530 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage[margin=1.1in]{geometry}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\emergencystretch}{1.5em}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\rk}{\mathrm{rank}}
+\newcommand{\re}{\mathrm{Re}}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\Ebad}{E_{\mathrm{bad}}}
+\newcommand{\lcode}[1]{\texttt{#1}}
+\newcommand{\leandecl}[2]{\lcode{#1} (line~#2)}
+
+\title[Holomorphicity of a Left Factor Through a Surjective Map]{Holomorphicity of a Left Factor Through a Surjective Holomorphic Map:\\A Resolution of MathOverflow Question 501336}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+\date{December 2026}
+
+\subjclass[2020]{Primary 32A10, 32H02; Secondary 32D20}
+\keywords{Holomorphic mappings, surjective holomorphic maps, composition of holomorphic functions, removable singularities, constant-rank stratification, Baire category theorem, Lean 4 formalization}
+
+\begin{document}
+
+\begin{abstract}
+Answering MathOverflow question~501336 in the affirmative, we prove that for every integer $n \ge 0$ and all maps $f, g : \C^n \to \C^n$, if $g$ is holomorphic and surjective and the composition $f \circ g$ is holomorphic, then $f$ is necessarily holomorphic.
+No a priori continuity, local boundedness, or measurability is assumed on $f$, and no openness, properness, or quasi-finiteness is assumed on $g$.
+More generally, we prove the local theorem for arbitrary surjective holomorphic maps $g : U \to V$ from a connected open subset $U \subseteq \C^n$ onto an open subset $V \subseteq \C^n$ and arbitrary maps $f : V \to E$ into any complex Banach space $E$.
+The proof is self-contained: a holomorphic constant-rank and order-of-vanishing Lindel\"of stratification represents the critical locus of $g$ as a countable union of compact pieces whose images straighten to proper coordinate subspaces; outside the critical values, local holomorphic right inverses yield holomorphicity on an open set $\Omega \subseteq V$ with automatic consistency across $V$ by dense-complement approximation; finally, if $V \setminus \Omega$ were nonempty, the Baire category theorem would isolate a nonempty open portion inside a single straightened stratum of dimension $r < n$, across which $f$ extends holomorphically by Cauchy integration when $r \le n - 2$ and by a two-stage Weierstrass-type factorization, Riemann removable-singularity, and sliced Cauchy argument when $r = n - 1$.
+All results are formally verified in Lean~4 against Mathlib without custom axioms.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction and Main Results}\label{sec:intro}
+
+In one complex variable, if $g : U \to V$ is a surjective holomorphic map between open subsets of $\C$ with $U$ connected and $f : V \to \C$ is any function such that $f \circ g$ is holomorphic on $U$, then $f$ is holomorphic on $V$: a nonconstant holomorphic function of one variable is an open map, so near any critical point $z_0$ the map $g$ covers a full neighborhood of $g(z_0)$, making $f$ locally bounded and holomorphic away from $g(z_0)$ and hence holomorphic at $g(z_0)$ by Riemann's removable singularity theorem.
+
+In dimension $n \ge 2$, this argument breaks down dramatically because a surjective holomorphic (even polynomial) map $g : \C^n \to \C^n$ need be neither open, nor proper, nor quasi-finite.
+For instance, Jelonek's polynomial self-map~\cite{Jelonek1993}
+\[
+  g(x, y) = \bigl(x(xy - 1)^2,\, xy(xy - 1) + x\bigr) : \C^2 \to \C^2
+\]
+is globally surjective, collapses the entire complex line $\{x = 0\}$ to $(0, 0)$, fails to be open at $(0, y)$ whenever $y \ne 0$, and fails to be proper.
+Accordingly, classical quotient-holomorphicity theorems in several complex variables either restrict $g$ to be proper, finite, or open~\cite{Remmert1957,KaupKaup1983,GrauertRemmert1984} or impose a priori continuity or local boundedness on $f$ (as in the theory of $c$-holomorphic functions and weakly normal complex spaces~\cite{AndreottiNorguet1967,AndreottiHolm1977}), while formal and smooth composition theorems~\cite{Gabrielov1973,EakinHarris1977,BierstoneMilman1982} address formal or differentiable pullbacks of germs.
+
+In MathOverflow question~501336~\cite{MO501336} (cross-posted as Mathematics Stack Exchange question~5100513), AlexVIM asked whether, for every $n \ge 1$ and arbitrary maps $f, g : \C^n \to \C^n$ with $g$ holomorphic and surjective and $f \circ g$ holomorphic, $f$ must be holomorphic.
+We establish the unconditional affirmative answer in every dimension $n \ge 0$, without any regularity assumption on $f$ and without any openness, properness, or finiteness assumption on $g$ (thereby also subsuming the proposer's subsequent specialization to continuous bijections $f$ and quasi-finite polynomial maps $g$).
+
+Throughout, equip $\C^n$ (\leandecl{CSpace}{74}, formalized as \lcode{Fin n -> C}) with its $\ell^{\infty}$ norm $\|z\| := \max_{0 \le i < n} |z_i|$, so that open and closed balls $B_{\rho}(z_0)$ and $\overline{B}_{\rho}(z_0)$ are open and closed polydisks of radius $\rho > 0$.
+A map between open subsets of $\C^n$ and a complex Banach space $E$ is \emph{holomorphic} if it is complex Fr\'echet differentiable at every point of its domain.
+
+\begin{theorem}[Resolution of MO 501336; \leandecl{mathoverflow\_\allowbreak{}501336}{3639}]\label{thm:main}
+For every integer $n \ge 0$ and all maps $f, g : \C^n \to \C^n$, if $g$ is holomorphic and surjective and $f \circ g$ is holomorphic, then $f$ is holomorphic.
+\end{theorem}
+
+Theorem~\ref{thm:main} is an immediate consequence of the following local connected-domain and Banach-valued theorem, which also shows that holomorphicity of $f$ is purely local in the target and requires only global surjectivity from a connected source.
+
+\begin{theorem}[Local left-factor theorem; \leandecl{differentiableOn\_\allowbreak{}of\_\allowbreak{}comp\_\allowbreak{}surjective}{2956}]\label{thm:local}
+Let $n \ge 0$, let $E$ be a complex Banach space, and let $U, V \subseteq \C^n$ be open subsets with $U$ preconnected \textup{(}i.e., empty or connected\textup{)}.
+Let $g : \C^n \to \C^n$ be holomorphic on $U$ with $g(U) = V$, and let $f : \C^n \to E$ be an arbitrary map such that $f \circ g$ is holomorphic on $U$.
+Then $f$ is holomorphic on $V$.
+\end{theorem}
+
+\begin{corollary}[Global Banach-valued form; \leandecl{differentiable\_\allowbreak{}of\_\allowbreak{}comp\_\allowbreak{}surjective}{3628}]\label{cor:global}
+Let $n \ge 0$, let $E$ be a complex Banach space, let $g : \C^n \to \C^n$ be holomorphic and surjective, and let $f : \C^n \to E$ satisfy that $f \circ g$ is holomorphic.
+Then $f$ is holomorphic on $\C^n$.
+\end{corollary}
+
+\subsection*{Overview of the proof}
+Because $g$ is not assumed open or proper, a point $y \in V$ may have every preimage in the critical set $C = \{z \in U : \det Dg(z) = 0\}$, and individual preimages may behave like blow-down points near which $g$ misses open cones and gives no local bound on $f$.
+Our key observation is that \emph{Baire category on the singular locus of $f$ selects a good preimage}:
+\begin{enumerate}[label=\textup{\arabic*.},leftmargin=*,nosep]
+  \item Using holomorphic constant-rank straightening on maximal-minor loci and order-of-vanishing stratification on vanishing loci (plus the Lindel\"of property of subspaces of $\C^n$), we cover $C$ by countably many compact \emph{rank charts} $K_m$ whose images straighten locally to coordinate subspaces $S_{r_m} = \{t \in \C^n : t_j = 0 \text{ for } j \ge r_m\}$ with $r_m < n$.
+  Applying the same stratification to $U$ and the Baire category theorem on $V$ also yields $C \ne U$ (without invoking Sard's theorem or measure theory), so $U \setminus C$ is open and dense in $U$.
+  \item Let $\Omega \subseteq V$ be the largest open set on which $f$ is holomorphic, and let $\Ebad := V \setminus \Omega$.
+  Outside $g(C)$, the holomorphic inverse function theorem produces a local holomorphic right inverse to $g$, giving $\Ebad \subseteq g(C)$.
+  Crucially, \emph{any} holomorphic $F : B \to E$ on an open $B \subseteq V$ agreeing with $f$ on $B \cap \Omega$ automatically equals $f$ everywhere on $B$: for each $y = g(z) \in B$, approximating $z$ by $z_{\ell} \in (U \setminus C) \cap g^{-1}(B)$ gives $g(z_{\ell}) \in B \cap \Omega$ and hence $F(y) = \lim_{\ell} F(g(z_{\ell})) = \lim_{\ell} (f \circ g)(z_{\ell}) = (f \circ g)(z) = f(y)$, even though $f$ itself was not assumed continuous.
+  \item If $\Ebad \ne \varnothing$, applying the Baire category theorem to a closed, complete-metrizable portion $X = \Ebad \cap \overline{B}_{\varepsilon}(y_*) \subseteq \bigcup_m g(K_m)$ isolates a point $y_0 \in \Ebad$ and a neighborhood $B_0 \ni y_0$ with $\Ebad \cap B_0 \subseteq g(K_m)$ for a \emph{single} rank-$r$ piece $K_m$.
+  In the straightened coordinates around $y_0$, $\widetilde{f}$ is holomorphic outside $S_r$.
+  If $r \le n - 2$ (codimension $\ge 2$), a one-variable Cauchy circle integral extends $\widetilde{f}$ across $0$.
+  If $r = n - 1$ (codimension $1$), $y_0 \in g(K_m)$ gives a preimage where the straightened map fixes the hyperplane $\{z_{n-1} = 0\}$ pointwise and satisfies $\widetilde{g}_{n-1}(z) = z_{n-1}^m q(z)$ ($m \ge 1$) with $q(\cdot, 0) \not\equiv 0$ (since $\det Dg \not\equiv 0$).
+  At points $(u_1', 0)$ with $q(u_1', 0) \ne 0$, the minimum modulus principle forces $\widetilde{g}$ to be locally surjective, making $\widetilde{f} \circ \widetilde{g} = \widetilde{h}$ yield a uniform local bound on $\widetilde{f}$ and thus holomorphic extension by Riemann's theorem; finally, if $q(0) = 0$ ($n \ge 2$), slicing along a complex line in $S_{n-1}$ on which $q \not\equiv 0$ surrounds $0$ by a circle in $\Omega'$ and removes the remaining codimension-$2$ singularity by Cauchy's formula.
+\end{enumerate}
+
+Section~\ref{sec:prelim} establishes the multivariate Cauchy, identity, and local biholomorphism preliminaries.
+Section~\ref{sec:strat} proves the holomorphic constant-rank stratification and non-degeneracy of $\det Dg$.
+Section~\ref{sec:ext} develops the codimension-$2$, bounded codimension-$1$, and sliced line-Cauchy extension lemmas.
+Section~\ref{sec:main} completes the proofs of Theorems~\ref{thm:main} and~\ref{thm:local} and Corollary~\ref{cor:global}, and Section~\ref{sec:remarks} discusses sharpness counterexamples, generalizations, and the Lean~4 formalization.
+
+\section{Multivariate Regularity, Identity Principle, and Local Biholomorphisms}\label{sec:prelim}
+
+To keep both the exposition and the Lean~4 formalization completely self-contained, we build all required several-complex-variables tools directly from one-variable Cauchy integration and the Banach-space inverse function theorem.
+
+\begin{lemma}[Cauchy estimate, parametric circle integrals, and $C^{\infty}$ regularity]\label{lem:cauchy-smooth}
+Let $n \ge 0$ and let $E$ be a complex Banach space.
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+  \item \textup{(}\leandecl{norm\_\allowbreak{}fderiv\_\allowbreak{}le\_\allowbreak{}of\_\allowbreak{}ball\_\allowbreak{}bound}{79}\textup{)}
+  If $\varphi : \C^n \to E$ is holomorphic on $B_{\delta}(x_0)$ \textup{(}$\delta > 0$\textup{)} and $\|\varphi(y)\| \le M$ \textup{(}$M \ge 0$\textup{)} on $B_{\delta}(x_0)$, then $\|D\varphi(x)\| \le 4M/\delta$ for all $x \in B_{\delta/2}(x_0)$.
+  \item \textup{(}\leandecl{differentiableOn\_\allowbreak{}circleIntegral\_\allowbreak{}param}{232}\textup{)}
+  Let $P \subseteq \C^n$ be open, $c \in \C$, $R > 0$, and $H : \C^n \times \C \to E$ be such that $\zeta \mapsto H(t, \zeta)$ is continuous on $\{|\zeta - c| = R\}$ for each $t \in P$ and $t \mapsto H(t, \zeta)$ is holomorphic on $P$ for each $|\zeta - c| = R$, with locally uniform norm bound in $(t, \zeta)$.
+  Then $t \mapsto \oint_{|\zeta - c| = R} H(t, \zeta)\,d\zeta$ is holomorphic on $P$.
+  \item \textup{(}\leandecl{holomorphic\_\allowbreak{}contDiffOn}{418}\textup{)}
+  Every holomorphic map $f : U \to E$ on an open set $U \subseteq \C^n$ is complex $C^{\infty}$ on $U$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (i), given any unit vector $u \in \C^n$ and $x \in B_{\delta/2}(x_0)$, the disk $w \mapsto x + wu$ ($|w| < \delta/2$) lies in $B_{\delta}(x_0)$, so one-variable Cauchy's estimate on $|w| \le \delta/4$ gives $\|D\varphi(x) u\| = \|(\varphi(x + wu))'|_{w=0}\| \le 4M/\delta$.
+
+For (ii), writing the circle integral over $[0, 2\pi]$ as $\int_0^{2\pi} i R e^{i\theta} H(t, c + R e^{i\theta})\,d\theta$, part~(i) bounds $\|D_t H(t, c + R e^{i\theta})\|$ uniformly on $B_{\delta/2}(t_0) \times [0, 2\pi]$ whenever $H$ is bounded by $M$ on $B_{\delta}(t_0) \times \{|\zeta - c| = R\}$, while strong measurability follows from realizing each directional derivative as a pointwise limit of continuous difference quotients; Leibniz's rule for parametric Bochner integrals then yields complex differentiability at every $t_0 \in P$.
+
+For (iii), near any $x_0 \in U$, each partial derivative $\partial_j f(x)$ equals $(2\pi i)^{-1} \oint_{|\zeta - (x_0)_j| = R} (\zeta - x_j)^{-2} f(x_0, \dots, \zeta, \dots, x_{n-1})\,d\zeta$, which is holomorphic in $x$ by~(ii); thus $x \mapsto Df(x) = \sum_{j=0}^{n-1} \mathrm{ev}_j \otimes \partial_j f(x)$ is holomorphic on $U$ (\leandecl{differentiableOn\_\allowbreak{}fderiv\_\allowbreak{}of\_\allowbreak{}holomorphic}{293}), and induction on the smoothness order gives $f \in C^{\infty}(U, E)$.
+\end{proof}
+
+For a finite word $\alpha = (j_1, \dots, j_d) \in \{0, \dots, n - 1\}^d$ and $\mu : \C^n \to \C$, define the iterated partial derivative $D^{\alpha} \mu$ (\leandecl{iterPartial}{429}) recursively by $D^{()} \mu = \mu$ and $D^{(j, \alpha')} \mu = D^{\alpha'}(\partial_j \mu)$; by Lemma~\ref{lem:cauchy-smooth}(iii), $D^{\alpha}\mu$ is holomorphic on $U$ whenever $\mu$ is holomorphic on an open set $U \subseteq \C^n$.
+
+\begin{lemma}[Multivariate identity principle and open-dense nonvanishing]\label{lem:identity}
+Let $U \subseteq \C^n$ be open and preconnected and let $\mu : \C^n \to \C$ be holomorphic on $U$.
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+  \item \textup{(}\leandecl{eqOn\_\allowbreak{}zero\_\allowbreak{}of\_\allowbreak{}forall\_\allowbreak{}iterPartial\_\allowbreak{}zero}{497}\textup{)}
+  If $z_0 \in U$ and $D^{\alpha}\mu(z_0) = 0$ for every finite word $\alpha$, then $\mu \equiv 0$ on $U$.
+  \item \textup{(}\leandecl{exists\_\allowbreak{}tendsto\_\allowbreak{}ne\_\allowbreak{}zero}{601}\textup{)}
+  If there exists $z_* \in U$ with $\mu(z_*) \ne 0$, then for every $z \in U$ there exists a sequence $z_{\ell} \in U$ with $z_{\ell} \to z$ and $\mu(z_{\ell}) \ne 0$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (i), let $Z_{\infty} := \{z \in U : D^{\alpha}\mu(z) = 0 \text{ for all } \alpha\}$.
+Since each $D^{\alpha}\mu$ is continuous on $U$, $Z_{\infty}$ is relatively closed in $U$.
+It is also open: if $z \in Z_{\infty}$ and $B_{\rho}(z) \subseteq U$ (which is convex), then for any $y \in B_{\rho}(z)$ the one-variable holomorphic function $h(w) := \mu(z + w(y - z))$ on a disk containing $[0, 1]$ satisfies $h^{(d)}(0) = \sum_{|\alpha|=d} (\prod_{s=1}^d (y - z)_{\alpha_s}) D^{\alpha}\mu(z) = 0$ for all $d \ge 0$, so $h \equiv 0$ by the one-variable analytic identity theorem, and replacing $\mu$ by $D^{\beta}\mu$ shows $y \in Z_{\infty}$.
+By connectedness of $U$ and $z_0 \in Z_{\infty}$, we get $Z_{\infty} = U$, so $\mu \equiv 0$ on $U$.
+
+For (ii), if $\mu$ vanished on some ball $B_{\varepsilon}(z) \subseteq U$, then all $D^{\alpha}\mu(z)$ would vanish, forcing $\mu(z_*) = 0$ by~(i).
+Hence every ball $B_{1/(\ell+1)}(z)$ contains a point $z_{\ell} \in U$ with $\mu(z_{\ell}) \ne 0$.
+\end{proof}
+
+A \emph{local biholomorphism} on $\C^n$ (\leandecl{LocalBihol}{630}) consists of open sets $S, T \subseteq \C^n$ and mutually inverse holomorphic maps $\varphi : S \to T$ and $\varphi^{-1} : T \to S$; local biholomorphisms are closed under inversion, identity, open source restriction, composition, and identity extension $\varphi \times \id_{\C^{n-k}}$ from $\C^k$ to $\C^n$ for $k \le n$ (\leandecl{LocalBihol.extendId}{857}).
+For $g : \C^n \to \C^n$ and $z \in \C^n$, denote by $Dg(z)$ its $n \times n$ complex Jacobian matrix $\bigl(\partial_j g_i(z)\bigr)_{0 \le i, j < n}$ (\leandecl{jacMat}{708}).
+For any open $U \subseteq \C^n$, any holomorphic $g : U \to \C^m$, and any row/column maps $a, c : \{0, \dots, r - 1\} \to \N$, the minor determinant $z \mapsto \det\bigl(\partial_{c(b)} g_{a(i)}(z)\bigr)_{0 \le i, b < r}$ is holomorphic on $U$ (\leandecl{differentiableOn\_\allowbreak{}submatrix\_\allowbreak{}det}{773}).
+
+\begin{lemma}[Holomorphic inverse function theorem; \leandecl{exists\_\allowbreak{}localBihol\_\allowbreak{}of\_\allowbreak{}det\_\allowbreak{}ne\_\allowbreak{}zero}{803}]\label{lem:ift}
+If $U \subseteq \C^n$ is open, $g : \C^n \to \C^n$ is holomorphic on $U$, and $z \in U$ satisfies $\det Dg(z) \ne 0$, then there exists a local biholomorphism $e$ with $z \in e.\mathrm{source} \subseteq U$, $g(z) \in e.\mathrm{target}$, and $e = g$ on $e.\mathrm{source}$.
+\end{lemma}
+
+\begin{proof}
+By Lemma~\ref{lem:cauchy-smooth}(iii), $g$ is complex $C^{\infty}$ on $U$, and $\det Dg(z) \ne 0$ implies that $Dg(z) : \C^n \to \C^n$ is a continuous $\C$-linear isomorphism.
+The Banach-space $C^{\infty}$ inverse function theorem yields an open partial homeomorphism $e$ agreeing with $g$ on an open neighborhood $S \subseteq U$ of $z$ whose inverse is holomorphic on $e(S)$ (since $\det Dg(w) \ne 0$ on a smaller open neighborhood of $z$, giving two-sided complex derivative $Dg(e^{-1}(y))^{-1}$ at every $y \in e(S)$).
+\end{proof}
+
+\section{Countable Constant-Rank Stratification and Generic Maximal Rank}\label{sec:strat}
+
+Recall that every subset $A \subseteq \C^n$ is Lindel\"of (\leandecl{countable\_\allowbreak{}subcover}{923}): because $\C^n$ is second-countable, any open cover $A \subseteq \bigcup_{x \in A} O_x$ admits a countable subcover $A \subseteq \bigcup_{x \in D} O_x$ with $D \subseteq A$ countable.
+For $k \in \N$, define the coordinate slice (\leandecl{sliceSet}{938})
+\[
+  S_k := \bigl\{u \in \C^n : u_j = 0 \text{ for all } j \in \{0, \dots, n - 1\} \text{ with } j \ge k\bigr\}.
+\]
+
+\begin{lemma}[Zero-locus stratification; \leandecl{cover\_\allowbreak{}zeroSet}{943}]\label{lem:zeroset}
+Let $k \ge 1$, let $W \subseteq \C^k$ be open and preconnected, and let $\mu : \C^k \to \C$ be holomorphic on $W$ with $\mu(w_*) \ne 0$ for some $w_* \in W$.
+Then there exists a countable family $\mathcal{F}$ of pairs $(e, \rho)$, each consisting of a local biholomorphism $e$ on $\C^k$ and a radius $\rho > 0$ with $e.\mathrm{source} = B_{\rho}(0)$ and $e.\mathrm{target} \subseteq W$, such that
+\[
+  \{w \in W : \mu(w) = 0\} \subseteq \bigcup_{(e, \rho) \in \mathcal{F}} e\bigl(B_{\rho}(0) \cap S_{k-1}\bigr).
+\]
+\end{lemma}
+
+\begin{proof}
+Fix any $w \in W$ with $\mu(w) = 0$.
+By Lemma~\ref{lem:identity}(i), the set of integers $d \ge 0$ for which some word $\alpha$ of length $d$ satisfies $D^{\alpha}\mu(w) \ne 0$ is nonempty; let $d_0$ be its least element.
+Since $\mu(w) = 0$, we have $d_0 = d' + 1 \ge 1$.
+Writing a witnessing word of length $d' + 1$ as $\alpha' \cdot (j)$ with $|\alpha'| = d'$ and setting $\varphi := D^{\alpha'}\mu$, minimality of $d_0$ gives $\varphi(w) = 0$ while $\partial_j \varphi(w) \ne 0$, and $\varphi$ is holomorphic on $W$.
+Define $\Psi : \C^k \to \C^k$ by permuting coordinate $k - 1$ with $j$ and setting $\Psi_{k-1}(z) := \varphi(z)$, while keeping the remaining $k - 1$ coordinates unchanged (centered at $w$).
+Then $\Psi(w) = 0$ and $\det D\Psi(w) = \pm \partial_j \varphi(w) \ne 0$.
+By Lemma~\ref{lem:ift}, $\Psi$ restricts to a local biholomorphism from an open neighborhood $O_w \subseteq W$ of $w$ onto an open neighborhood of $0$, whose inverse $e_w$ restricted to a small ball $B_{\rho_w}(0)$ satisfies $e_w(B_{\rho_w}(0)) \subseteq W$ and maps $B_{\rho_w}(0) \cap S_{k-1}$ onto $\{z \in e_w(B_{\rho_w}(0)) : \varphi(z) = 0\}$.
+
+Stratify $Z(\mu) := \{w \in W : \mu(w) = 0\}$ as the disjoint union $Z(\mu) = \bigsqcup_{d \ge 1} Z_d$, where $Z_d$ consists of all $w \in W$ whose minimal nonvanishing derivative order equals $d$.
+For any $w \in Z_d$ (with $d = d' + 1$), the construction above produces a radius $\rho_w > 0$ and a local biholomorphism $e_w$ on $B_{\rho_w}(0)$ such that every $z \in Z_d \cap e_w(B_{\rho_w}(0))$ has all partial derivatives of order $\le d'$ vanishing and in particular satisfies $\varphi(z) = 0$, whence $Z_d \cap e_w(B_{\rho_w}(0)) \subseteq e_w(B_{\rho_w}(0) \cap S_{k-1})$.
+Applying the Lindel\"of property to each $Z_d$ and taking the countable union over $d \ge 1$ yields the countable family $\mathcal{F}$.
+\end{proof}
+
+\begin{definition}[Rank chart; \leandecl{RankChart}{1291}, \leandecl{RankChart.compactSet}{1309}]\label{def:rankchart}
+Let $U \subseteq \C^n$ be open and $g : \C^n \to \C^n$.
+A \emph{rank chart} $c$ for $(U, g)$ consists of integers $0 \le r \le k \le n$ with $r < n$, a radius $\rho > 0$, and local biholomorphisms $\iota, \Phi$ on $\C^n$ with $\iota.\mathrm{source} = B_{\rho}(0)$ and $\iota.\mathrm{target} \subseteq U$ such that for every $u \in B_{\rho}(0) \cap S_k$, one has $g(\iota(u)) \in \Phi.\mathrm{source}$ and
+\begin{equation}\label{eq:rankchart-normal}
+  \Phi\bigl(g(\iota(u))\bigr)_j = \begin{cases}
+    u_j, & 0 \le j < r, \\
+    0, & r \le j < n.
+  \end{cases}
+\end{equation}
+Its associated \emph{compact piece} is $K(c) := \iota\bigl(\overline{B}_{\rho/2}(0) \cap S_k\bigr)$, which is compact in $\C^n$ (\leandecl{RankChart.\allowbreak{}isCompact\_\allowbreak{}compactSet}{1313}).
+\end{definition}
+
+Note that in~\eqref{eq:rankchart-normal}, not only does $\Phi(g(K(c)))$ lie in the proper coordinate subspace $S_r$, but the first $r$ coordinates are literally straightened to $(u_0, \dots, u_{r-1})$---a normal form we exploit directly when $r = n - 1$.
+
+\begin{proposition}[Constant-rank stratification; \leandecl{cover\_\allowbreak{}slice\_\allowbreak{}by\_\allowbreak{}rankCharts}{1340}]\label{prop:strat}
+Let $U \subseteq \C^n$ be open and let $g : \C^n \to \C^n$ be holomorphic on $U$.
+For every integer $0 \le k \le n$, every local biholomorphism $\iota$ on $\C^n$, and every $\rho > 0$ with $\iota.\mathrm{source} = B_{\rho}(0)$ and $\iota.\mathrm{target} \subseteq U$ such that \textup{(}if $k = n$\textup{)} $\det Dg(z) = 0$ for all $z \in U$, there exists a countable set $\mathcal{C}$ of rank charts for $(U, g)$ such that
+\[
+  \iota\bigl(B_{\rho}(0) \cap S_k\bigr) \subseteq \bigcup_{c \in \mathcal{C}} K(c).
+\]
+\end{proposition}
+
+\begin{proof}
+We proceed by strong induction on $k \in \{0, \dots, n\}$.
+Let $\varepsilon_k : \C^k \hookrightarrow \C^n$ embed $\C^k$ onto $S_k$ by padding with zeros, and put $\gamma := g \circ \iota \circ \varepsilon_k : B_{\rho}^k(0) \to \C^n$, which is holomorphic.
+
+If $k = 0$ (so in particular $0 < n$ since $k = n = 0$ is vacuous when $\det Dg(0) = 1 \ne 0$), $B_{\rho}(0) \cap S_0 = \{0\}$; taking $r = 0$ and $\Phi(y) := y - g(\iota(0))$ gives a single rank chart covering $\{\iota(0)\}$.
+
+Assume now $1 \le k \le n$.
+Call $r \in \{0, \dots, k\}$ attainable if there exist $v \in B_{\rho}^k(0)$ and injections $a : \{0, \dots, r - 1\} \hookrightarrow \{0, \dots, n - 1\}$ and $c : \{0, \dots, r - 1\} \hookrightarrow \{0, \dots, k - 1\}$ with $\det\bigl(\partial_{c(b)} \gamma_{a(i)}(v)\bigr) \ne 0$.
+Then $r = 0$ is attainable (empty determinant~$1$), while $r = n$ is not attainable: if $k < n$ then $r \le k < n$, and if $k = n$ then $\det D\gamma(v) = \det Dg(\iota(v)) \cdot \det D\iota(v) = 0$ on $B_{\rho}^n(0)$ by hypothesis.
+Let $r \in \{0, \dots, \min(k, n - 1)\}$ be the maximum attainable integer, fix witnessing injections $a, c$ (extended to permutations $\pi_n$ of $\{0, \dots, n - 1\}$ and $\pi_k$ of $\{0, \dots, k - 1\}$ via \leandecl{extendEmbToPerm}{1248}), and let $\mu(v) := \det\bigl(\partial_{c(b)} \gamma_{a(i)}(v)\bigr)$, so $\mu$ is holomorphic and not identically zero on the convex ball $B_{\rho}^k(0)$ (when $r = 0$, $\mu \equiv 1$).
+
+\smallskip
+\noindent\emph{1. Covering the maximal-rank locus $R_{\mu} := \{v \in B_{\rho}^k(0) : \mu(v) \ne 0\}$.}
+Fix $v_0 \in R_{\mu}$.
+Define $\alpha : B_{\rho}^k(0) \to \C^k$ by
+\[
+  \alpha(v)_b := \begin{cases}
+    \gamma_{a(b)}(v) - \gamma_{a(b)}(v_0), & 0 \le b < r, \\
+    v_{\pi_k(b)} - (v_0)_{\pi_k(b)}, & r \le b < k.
+  \end{cases}
+\]
+Then $\alpha(v_0) = 0$ and $D\alpha(v_0)$ is (up to column permutation $\pi_k$) block triangular with upper-left $r \times r$ block $\bigl(\partial_{c(b)}\gamma_{a(i)}(v_0)\bigr)$ and lower-right identity block $I_{k-r}$, so $\det D\alpha(v_0) = \pm \mu(v_0) \ne 0$.
+By Lemma~\ref{lem:ift}, $\alpha$ has a local holomorphic inverse $\beta : B_{\delta}^k(0) \to B_{\rho}^k(0)$ with $\beta(0) = v_0$ and $\delta > 0$.
+Put $\widetilde{\gamma} := \gamma \circ \beta : B_{\delta}^k(0) \to \C^n$.
+For $0 \le i < r$ and $w \in B_{\delta}^k(0)$, we have $\widetilde{\gamma}_{a(i)}(w) = w_i + \gamma_{a(i)}(v_0)$, so $\partial_b \widetilde{\gamma}_{a(i)}(w) = \delta_{i,b}$.
+For any $i \ge r$ and $b \ge r$, consider the $(r + 1) \times (r + 1)$ submatrix of $D\widetilde{\gamma}(w)$ on rows $a(0), \dots, a(r - 1), \pi_n(i)$ and columns $0, \dots, r - 1, b$: its determinant equals $\partial_b \widetilde{\gamma}_{\pi_n(i)}(w)$, yet vanishes by maximality of $r$ (since $D\widetilde{\gamma}(w) = D\gamma(\beta(w)) D\beta(w)$ cannot have $r + 1$ linearly independent rows, by \leandecl{exists\_\allowbreak{}cols\_\allowbreak{}det\_\allowbreak{}ne\_\allowbreak{}zero}{1077}).
+Integrating along segments in the polydisk $B_{\delta}^k(0)$ shows that $\widetilde{\gamma}(w) = \widetilde{\gamma}(\mathrm{proj}_r(w))$, where $\mathrm{proj}_r(w)$ zeroes out coordinates $b \ge r$.
+
+Now define the graph-shear map $\Phi : W \to \C^n$ on $W := \{y \in \C^n : |y_{a(i)} - \gamma_{a(i)}(v_0)| < \delta \text{ for } 0 \le i < r\}$ by
+\[
+  \Phi(y)_j := \begin{cases}
+    y_{a(j)} - \gamma_{a(j)}(v_0), & 0 \le j < r, \\
+    y_{\pi_n(j)} - \widetilde{\gamma}_{\pi_n(j)}\bigl(y_{a(0)} - \gamma_{a(0)}(v_0), \dots, y_{a(r-1)} - \gamma_{a(r-1)}(v_0), 0, \dots, 0\bigr), & r \le j < n.
+  \end{cases}
+\]
+Then $\Phi$ is a global biholomorphism from $W$ onto $\Phi(W)$ (its explicit holomorphic inverse restores $y_{a(j)} = t_j + \gamma_{a(j)}(v_0)$ for $j < r$ and $y_{\pi_n(j)} = t_j + \widetilde{\gamma}_{\pi_n(j)}(t_0, \dots, t_{r-1}, 0, \dots, 0)$ for $j \ge r$).
+Composing $\iota$ with the identity extension $\beta \times \id_{\C^{n-k}}$ (restricted to a small polydisk $B_{\rho_{v_0}}(0)$) produces a rank chart $c_{v_0}$ satisfying~\eqref{eq:rankchart-normal} whose compact piece $K(c_{v_0})$ contains a neighborhood of $\iota(\varepsilon_k(v_0))$ in $\iota(\varepsilon_k(R_{\mu}))$.
+By the Lindel\"of property of $R_{\mu}$, countably many such charts cover $\iota(\varepsilon_k(R_{\mu}))$.
+
+\smallskip
+\noindent\emph{2. Covering the singular locus $Z_{\mu} := \{v \in B_{\rho}^k(0) : \mu(v) = 0\}$.}
+By Lemma~\ref{lem:zeroset}, $Z_{\mu}$ is covered by countably many images $e_m(B_{\rho_m}^k(0) \cap S_{k-1})$ with $e_m$ local biholomorphisms into $B_{\rho}^k(0)$.
+Extending each $e_m$ by the identity on $\C^{n-k}$, composing with $\iota$, and applying the induction hypothesis to $k - 1 < k$ covers each $\iota(\varepsilon_k(e_m(B_{\rho_m}^k(0) \cap S_{k-1})))$---and therefore all of $\iota(\varepsilon_k(Z_{\mu}))$---by a countable union of rank-chart compact pieces.
+\end{proof}
+
+\begin{corollary}[Non-degeneracy of the Jacobian determinant; \leandecl{exists\_\allowbreak{}jacDet\_\allowbreak{}ne\_\allowbreak{}zero}{2185}]\label{cor:jac-nonzero}
+Let $n \ge 1$, let $U, V \subseteq \C^n$ be open with $U \ne \varnothing$, and let $g : \C^n \to \C^n$ be holomorphic on $U$ with $g(U) = V$.
+Then there exists $z_* \in U$ such that $\det Dg(z_*) \ne 0$.
+\end{corollary}
+
+\begin{proof}
+First observe (\leandecl{RankChart.interior\_\allowbreak{}image\_\allowbreak{}eq\_\allowbreak{}empty}{2143}) that for every rank chart $c$ of $(U, g)$, the compact set $g(K(c))$ has empty interior in $\C^n$: if $B_{\varepsilon}(y) \subseteq g(K(c))$ with $\varepsilon > 0$, then $y \in \Phi.\mathrm{source}$, and since $r < n$ the point $y' := \Phi^{-1}(\Phi(y) + \delta e_{n-1})$ lies in $B_{\varepsilon}(y) \subseteq g(K(c))$ for small $\delta > 0$, contradicting $\Phi(y')_{n-1} = \delta \ne 0$ against~\eqref{eq:rankchart-normal}.
+
+Now suppose for contradiction that $\det Dg(z) = 0$ for all $z \in U$.
+Covering the Lindel\"of open set $U$ by countably many translated balls $z_q + B_{\rho_q}(0) \subseteq U$ and applying Proposition~\ref{prop:strat} with $k = n$ yields a countable collection $\{c_m\}_{m \in \N}$ of rank charts with $U \subseteq \bigcup_{m \in \N} K(c_m)$, and hence $V = g(U) \subseteq \bigcup_{m \in \N} g(K(c_m))$.
+Each $g(K(c_m))$ is compact (hence closed) with empty interior, so by the Baire category theorem in the complete metric space $\C^n$ the open set $\C^n \setminus \bigcup_{m \in \N} g(K(c_m))$ is dense in $\C^n$.
+However, $V$ is nonempty and open (as $U \ne \varnothing$ and $g(U) = V$), so $V$ must meet $\C^n \setminus \bigcup_{m \in \N} g(K(c_m))$, a contradiction.
+\end{proof}
+
+\section{Removable-Singularity and Sliced Cauchy Extension Lemmas}\label{sec:ext}
+
+Throughout this section, $E$ denotes a complex Banach space, $\Omega' \subseteq \C^n$ is open, and $\widetilde{f} : \C^n \to E$ is holomorphic on $\Omega'$.
+
+\begin{lemma}[Codimension-$\ge 2$ extension; \leandecl{extend\_\allowbreak{}codim\_\allowbreak{}two}{2266}]\label{lem:codim2}
+Let $0 \le r \le n - 2$ and $\eta > 0$, and suppose every $t \in B_{\eta}(0)$ having $t_j \ne 0$ for at least one $j \ge r$ belongs to $\Omega'$.
+Then there exists a holomorphic map $\widetilde{F} : B_{\eta/2}(0) \to E$ such that $\widetilde{F}(t) = \widetilde{f}(t)$ for every $t \in B_{\eta/2}(0) \cap \Omega'$.
+\end{lemma}
+
+\begin{proof}
+Set $i_1 := n - 1 \ge r$, $i_2 := n - 2 \ge r$ (so $i_1 \ne i_2$), and $R := 3\eta/4 \in (\eta/2, \eta)$.
+For $t \in \C^n$ and $\zeta \in \C$, write $t[i_1 \mapsto \zeta]$ for $t$ with its $i_1$-th coordinate replaced by $\zeta$, and define
+\[
+  \widetilde{F}(t) := \frac{1}{2\pi i} \oint_{|\zeta| = R} \frac{\widetilde{f}\bigl(t[i_1 \mapsto \zeta]\bigr)}{\zeta - t_{i_1}}\,d\zeta.
+\]
+For every $t \in B_{\eta/2}(0)$ and $|\zeta| = R$, we have $t[i_1 \mapsto \zeta] \in B_{\eta}(0)$ (since $\max(\|t\|, R) < \eta$), $(t[i_1 \mapsto \zeta])_{i_1} = \zeta \ne 0$ (hence $t[i_1 \mapsto \zeta] \in \Omega'$), and $|\zeta - t_{i_1}| \ge \eta/4 > 0$.
+By compactness of $\{|\zeta| = R\}$ and continuity of $\widetilde{f}$ on $\Omega'$, Lemma~\ref{lem:cauchy-smooth}(ii) shows that $\widetilde{F}$ is holomorphic on $B_{\eta/2}(0)$.
+
+If $t \in B_{\eta/2}(0)$ satisfies $t_{i_2} \ne 0$, then for \emph{every} $|\zeta| \le R$ we have $(t[i_1 \mapsto \zeta])_{i_2} = t_{i_2} \ne 0$ (as $i_2 \ne i_1$) and $t[i_1 \mapsto \zeta] \in B_{\eta}(0)$, so $t[i_1 \mapsto \zeta] \in \Omega'$; since $|t_{i_1}| < \eta/2 < R$, Cauchy's integral formula gives $\widetilde{F}(t) = \widetilde{f}(t)$.
+Finally, for any $t \in B_{\eta/2}(0) \cap \Omega'$, the points $t_{\ell} := t[i_2 \mapsto t_{i_2} + \varepsilon_{\ell}]$ (with $\varepsilon_{\ell} \to 0$ chosen so $(t_{\ell})_{i_2} \ne 0$) eventually lie in the open set $B_{\eta/2}(0) \cap \Omega'$ and satisfy $\widetilde{F}(t_{\ell}) = \widetilde{f}(t_{\ell})$; passing to the limit using continuity of both $\widetilde{F}$ and $\widetilde{f}$ on $B_{\eta/2}(0) \cap \Omega'$ yields $\widetilde{F}(t) = \widetilde{f}(t)$.
+\end{proof}
+
+For the codimension-$1$ stratum $r = n - 1$, let $\ell := n - 1$ denote the last coordinate index.
+
+\begin{lemma}[Factorization, local surjectivity, and bounded codimension-$1$ extension]\label{lem:codim1}
+Let $n \ge 1$ and write $\ell = n - 1$.
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+  \item \textup{(}\leandecl{factor\_\allowbreak{}last\_\allowbreak{}pow}{2579}\textup{)}
+  Let $\delta > 0$ and let $\varphi : \C^n \to \C$ be holomorphic on $B_{\delta}(0)$ such that $\varphi(z) = 0$ whenever $z \in B_{\delta}(0)$ has $z_{\ell} = 0$, while $\varphi(z_*) \ne 0$ for some $z_* \in B_{\delta}(0)$.
+  Then there exist an integer $m \ge 1$, a holomorphic function $q : B_{\delta}(0) \to \C$, and a point $u_* \in B_{\delta}(0)$ with $(u_*)_{\ell} = 0$ such that $\varphi(z) = z_{\ell}^m q(z)$ for all $z \in B_{\delta}(0)$ and $q(u_*) \ne 0$.
+  \item \textup{(}\leandecl{exists\_\allowbreak{}root\_\allowbreak{}pow\_\allowbreak{}mul}{2687}\textup{)}
+  If $m \ge 1$, $r, c_0 > 0$, and $q : \C \to \C$ is holomorphic on $\overline{B}_r(0)$ with $|q(\zeta)| \ge c_0$ on $\{|\zeta| = r\}$, then for every $w \in \C$ with $|w| < \tfrac{1}{2} c_0 r^m$ there exists $\zeta \in \overline{B}_r(0)$ with $\zeta^m q(\zeta) = w$.
+  \item \textup{(}\leandecl{extend\_\allowbreak{}bounded\_\allowbreak{}codim\_\allowbreak{}one}{2725}\textup{)}
+  Let $u_1 \in \C^n$ with $(u_1)_{\ell} = 0$ and $\varepsilon > 0$.
+  Suppose every $t \in B_{\varepsilon}(u_1)$ with $t_{\ell} \ne 0$ lies in $\Omega'$, and $\|\widetilde{f}(t)\| \le M$ for all $t \in B_{\varepsilon}(u_1)$.
+  Then there exists a holomorphic map $\widetilde{F} : B_{\varepsilon/2}(u_1) \to E$ such that $\widetilde{F}(t) = \widetilde{f}(t)$ for all $t \in B_{\varepsilon/2}(u_1) \cap \Omega'$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (i), given any holomorphic $\psi : B_{\delta}(0) \to \C$ vanishing on $B_{\delta}(0) \cap \{z_{\ell} = 0\}$, its difference quotient $(\mathrm{div}_{\ell}\psi)(z)$ (\leandecl{divLast}{2414}), equal to $\psi(z)/z_{\ell}$ for $z_{\ell} \ne 0$ and $\partial_{\ell}\psi(z)$ for $z_{\ell} = 0$, satisfies $\psi(z) = z_{\ell} (\mathrm{div}_{\ell}\psi)(z)$ and is jointly holomorphic on $B_{\delta}(0)$ (\leandecl{differentiableOn\_\allowbreak{}dslope\_\allowbreak{}last}{2421}): in $z_{\ell}$ it is holomorphic by one-variable removable singularity (\lcode{dslope}), and representing it via Cauchy's integral formula on $|\zeta| = R \in (|z_{\ell}|, \delta)$ where $\zeta \ne 0$ exhibits joint holomorphicity by Lemma~\ref{lem:cauchy-smooth}(ii).
+Look at the one-variable holomorphic function $\zeta \mapsto \varphi(z_*[\ell \mapsto \zeta])$ on $\{|\zeta| < \delta\}$: since $\varphi(z_*) \ne 0$, it cannot have a zero of infinite order at $\zeta = 0$, so iteratively dividing by $z_{\ell}$ must terminate after finitely many steps $m \ge 1$ at a holomorphic quotient $q$ that no longer vanishes identically on $B_{\delta}(0) \cap \{z_{\ell} = 0\}$, yielding $u_*$ with $(u_*)_{\ell} = 0$ and $q(u_*) \ne 0$.
+
+For (ii), if $w = 0$ take $\zeta = 0$ (as $m \ge 1$).
+If $w \ne 0$ and $\zeta^m q(\zeta) \ne w$ for all $\zeta \in \overline{B}_r(0)$, then $F(\zeta) := (\zeta^m q(\zeta) - w)^{-1}$ is holomorphic on $B_r(0)$, continuous on $\overline{B}_r(0)$, and satisfies $|F(\zeta)| \le (\frac{1}{2} c_0 r^m)^{-1}$ on $\{|\zeta| = r\}$ (since $|\zeta^m q(\zeta) - w| \ge c_0 r^m - |w| \ge \frac{1}{2} c_0 r^m$).
+By the maximum modulus principle, $|w|^{-1} = |F(0)| \le (\frac{1}{2} c_0 r^m)^{-1}$, contradicting $|w| < \frac{1}{2} c_0 r^m$.
+
+For (iii), put $R := 3\varepsilon/4$ and define $\widetilde{F}(t) := (2\pi i)^{-1} \oint_{|\zeta| = R} (\zeta - t_{\ell})^{-1} \widetilde{f}(t[\ell \mapsto \zeta])\,d\zeta$ for $t \in B_{\varepsilon/2}(u_1)$, which is holomorphic on $B_{\varepsilon/2}(u_1)$ by Lemma~\ref{lem:cauchy-smooth}(ii) (as $(u_1)_{\ell} = 0$ ensures $t[\ell \mapsto \zeta] \in B_{\varepsilon}(u_1) \cap \{t_{\ell} \ne 0\} \subseteq \Omega'$ on $\{|\zeta| = R\}$).
+For each $t \in B_{\varepsilon/2}(u_1)$ with $t_{\ell} \ne 0$, the slice $\zeta \mapsto \widetilde{f}(t[\ell \mapsto \zeta])$ is holomorphic on $\{0 < |\zeta| < \varepsilon\}$ and uniformly bounded by $M$, so by Riemann's removable singularity theorem in the Banach space $E$ it extends holomorphically across $\zeta = 0$ without altering its values on $\{|\zeta| = R\}$ or at $\zeta = t_{\ell} \ne 0$; Cauchy's integral formula applied to this extension yields $\widetilde{F}(t) = \widetilde{f}(t)$.
+Since $\{t_{\ell} \ne 0\}$ is dense in the open set $B_{\varepsilon/2}(u_1) \cap \Omega'$, continuity gives $\widetilde{F} = \widetilde{f}$ on all of $B_{\varepsilon/2}(u_1) \cap \Omega'$.
+\end{proof}
+
+\begin{lemma}[Sliced line-Cauchy extension; \leandecl{extend\_\allowbreak{}line\_\allowbreak{}cauchy}{2864}]\label{lem:line-cauchy}
+Let $\ell \in \{0, \dots, n - 1\}$, $\sigma > 0$, $r_s > 0$, and $u_* \in \C^n$.
+Suppose that $t + s u_* \in \Omega'$ for all $t \in B_{\sigma}(0)$ and $|s| = r_s$, and also for all $t \in B_{\sigma}(0)$ with $t_{\ell} \ne 0$ and all $|s| \le r_s$.
+Then there exists a holomorphic map $\widetilde{F} : B_{\sigma}(0) \to E$ such that $\widetilde{F}(t) = \widetilde{f}(t)$ for all $t \in B_{\sigma}(0) \cap \Omega'$.
+\end{lemma}
+
+\begin{proof}
+Define $\widetilde{F}(t) := (2\pi i)^{-1} \oint_{|s| = r_s} s^{-1} \widetilde{f}(t + s u_*)\,ds$ for $t \in B_{\sigma}(0)$.
+By Lemma~\ref{lem:cauchy-smooth}(ii), $\widetilde{F}$ is holomorphic on $B_{\sigma}(0)$.
+For every $t \in B_{\sigma}(0)$ with $t_{\ell} \ne 0$, the map $s \mapsto \widetilde{f}(t + s u_*)$ is holomorphic on a neighborhood of $\{|s| \le r_s\}$, so Cauchy's integral formula at $s = 0$ gives $\widetilde{F}(t) = \widetilde{f}(t)$.
+Density of $\{t_{\ell} \ne 0\}$ and continuity on $B_{\sigma}(0) \cap \Omega'$ extend $\widetilde{F} = \widetilde{f}$ to $B_{\sigma}(0) \cap \Omega'$.
+\end{proof}
+
+\section{Proof of Theorems~\ref{thm:main} and~\ref{thm:local}}\label{sec:main}
+
+\begin{proof}[Proof of Theorem~\ref{thm:local}]
+If $U = \varnothing$, then $V = g(U) = \varnothing$ and the conclusion is vacuous.
+If $n = 0$, then $\C^0 = \{0\}$ and $f$ is constant, hence holomorphic.
+Assume henceforth that $U \ne \varnothing$ and $n \ge 1$, put $\ell := n - 1$, write $h := f \circ g$ (holomorphic on $U$), and set $J(z) := \det Dg(z)$, which is holomorphic on $U$.
+By Corollary~\ref{cor:jac-nonzero}, there exists $z_* \in U$ with $J(z_*) \ne 0$.
+
+\smallskip
+\noindent\emph{Step 1 (Regular locus and dense-complement consistency).}
+Define
+\[
+  \Omega := \bigl\{y \in V : \exists \text{ open } W \subseteq V \text{ with } y \in W \text{ and } f|_W \text{ holomorphic}\bigr\},
+  \qquad \Ebad := V \setminus \Omega.
+\]
+Then $\Omega$ is an open subset of $V$ and $f$ is holomorphic on $\Omega$.
+For every $z \in U$ with $J(z) \ne 0$, Lemma~\ref{lem:ift} gives a local biholomorphism $e$ agreeing with $g$ around $z$ with $e.\mathrm{source} \subseteq U$ and $g(z) \in e.\mathrm{target} \subseteq g(U) = V$; on $e.\mathrm{target}$ we have $f(y) = f(g(e^{-1}(y))) = h(e^{-1}(y))$, which is holomorphic, so $g(z) \in \Omega$.
+In particular, $\Ebad \subseteq g(C)$, where $C := \{z \in U : J(z) = 0\}$.
+
+Next we prove the consistency criterion: \emph{if $B \subseteq V$ is open and $F : B \to E$ is holomorphic with $F(y) = f(y)$ for all $y \in B \cap \Omega$, then $B \subseteq \Omega$}.
+Fix any $y \in B$; since $g(U) = V$, choose $z \in U$ with $g(z) = y$.
+By Lemma~\ref{lem:identity}(ii) applied to $J$ on the connected open set $U$, there is a sequence $z_m \in U$ with $z_m \to z$ and $J(z_m) \ne 0$.
+By continuity of $g$ at $z$, $g(z_m) \in B$ for all sufficiently large $m$, while $J(z_m) \ne 0$ gives $g(z_m) \in \Omega$, so $F(g(z_m)) = f(g(z_m)) = h(z_m)$.
+Passing to the limit $m \to \infty$ using continuity of $F$ at $y = g(z)$, of $g$ at $z$, and of $h$ at $z$ gives $F(y) = h(z) = f(g(z)) = f(y)$.
+Thus $F = f$ on all of $B$, so $f$ is holomorphic on $B$ and $B \subseteq \Omega$.
+
+\smallskip
+\noindent\emph{Step 2 (Stratifying $C$ and Baire category isolation on $\Ebad$).}
+Covering $U$ by countably many open balls $B_{\rho_q}(z_q) \subseteq U$ (each containing a nonvanishing point of $J$ by Lemma~\ref{lem:identity}(ii)), applying Lemma~\ref{lem:zeroset} to $J$ on each ball, and applying Proposition~\ref{prop:strat} with $k = n - 1$ to each resulting $(n - 1)$-slice yields a countable family $\{c_m\}_{m \in \N}$ of rank charts for $(U, g)$ with $C \subseteq \bigcup_{m \in \N} K(c_m)$, hence $\Ebad \subseteq \bigcup_{m \in \N} g(K(c_m))$.
+
+Suppose for contradiction that $\Ebad \ne \varnothing$.
+Because $\Ebad = V \setminus \Omega$ is the intersection of the open set $V$ with the closed set $\C^n \setminus \Omega$ in the complete metric space $\C^n$, $\Ebad$ is locally closed (an open subset of a Polish space), hence completely metrizable and a Baire space.
+For each $m \in \N$, $g(K(c_m))$ is compact and therefore closed in $\C^n$, so $O_m := \Ebad \setminus g(K(c_m))$ is open in $\Ebad$, and $\bigcap_{m \in \N} O_m = \varnothing$ since $\Ebad \subseteq \bigcup_{m \in \N} g(K(c_m))$.
+By the Baire category theorem on the nonempty space $\Ebad$, some $O_m$ fails to be dense in $\Ebad$: there exist a single rank chart $c = c_m$ (with parameters $0 \le r \le k \le n$, $r < n$, radius $\rho > 0$, and charts $\iota, \Phi$), a point $y_0 \in \Ebad \cap g(K(c))$, and an open neighborhood $B_0 \subseteq V$ of $y_0$ such that $\Ebad \cap B_0 \subseteq g(K(c))$.
+
+Since $y_0 \in g(K(c)) \subseteq \Phi.\mathrm{source}$, put $t_{\mathrm{base}} := \Phi(y_0)$ (note $(t_{\mathrm{base}})_j = 0$ for all $j \ge r$ by~\eqref{eq:rankchart-normal}) and choose $\eta > 0$ so that $\psi(t) := \Phi^{-1}(t + t_{\mathrm{base}})$ maps $B_{\eta}(0)$ holomorphically into $B_0 \cap \Phi.\mathrm{target}$ with $\psi(0) = y_0$.
+Set $\Omega' := \{t \in B_{\eta}(0) : \psi(t) \in \Omega\}$ and $\widetilde{f} := f \circ \psi$.
+Then $\Omega'$ is open, $\widetilde{f}$ is holomorphic on $\Omega'$, and:
+\begin{itemize}[nosep]
+  \item every $t \in B_{\eta}(0)$ with $t_j \ne 0$ for some $j \ge r$ lies in $\Omega'$ (as $\Phi(\psi(t))_j = t_j \ne 0$, so $\psi(t) \notin g(K(c))$ and hence $\psi(t) \notin \Ebad$);
+  \item by Step~1, any holomorphic $\widetilde{F} : P \to E$ on an open $P \subseteq B_{\eta}(0)$ agreeing with $\widetilde{f}$ on $P \cap \Omega'$ forces $P \subseteq \Omega'$ (pushing $\widetilde{F}$ forward along $\psi^{-1}$ onto the open set $\psi(P) \subseteq V$).
+\end{itemize}
+We derive the contradiction $0 \in \Omega'$ (i.e., $y_0 = \psi(0) \in \Omega$) in both cases for $r < n$.
+
+\smallskip
+\noindent\emph{Step 3 (Case $r \le n - 2$).}
+Lemma~\ref{lem:codim2} gives a holomorphic $\widetilde{F}$ on $B_{\eta/2}(0)$ agreeing with $\widetilde{f}$ on $B_{\eta/2}(0) \cap \Omega'$, whence $0 \in B_{\eta/2}(0) \subseteq \Omega'$.
+
+\smallskip
+\noindent\emph{Step 4 (Case $r = n - 1$).}
+Since $y_0 \in g(K(c))$, choose $u_0 \in \overline{B}_{\rho/2}(0) \cap S_k$ with $g(\iota(u_0)) = y_0$.
+Because $n - 1 = r \le k \le n$, either $k = n - 1$ (so $(u_0)_{\ell} = 0$) or $k = n$ (which never occurs since $C$ was covered with $k = n - 1$, and even if $k = n$ one restricts to $u_{\ell} = (u_0)_{\ell}$); in fact $(u_0)_j = (t_{\mathrm{base}})_j$ for $j < n - 1$ by~\eqref{eq:rankchart-normal}.
+Choose $\delta \in (0, \rho/4)$ small enough that for every $z \in B_{\delta}(0)$, $z + u_0 \in B_{\rho}(0)$ and $g(\iota(z + u_0)) \in \Phi.\mathrm{source} \cap \psi(B_{\eta}(0))$, and define
+\[
+  \widetilde{g}(z) := \Phi\bigl(g(\iota(z + u_0))\bigr) - t_{\mathrm{base}}, \qquad
+  \widetilde{h}(z) := h\bigl(\iota(z + u_0)\bigr) \qquad (z \in B_{\delta}(0)).
+\]
+Both $\widetilde{g}$ and $\widetilde{h}$ are holomorphic on $B_{\delta}(0)$, $\widetilde{f}(\widetilde{g}(z)) = \widetilde{h}(z)$ on $B_{\delta}(0)$, and by~\eqref{eq:rankchart-normal},
+\begin{equation}\label{eq:gtil-slice}
+  \widetilde{g}(z) = z \qquad \text{for every } z \in B_{\delta}(0) \text{ with } z_{\ell} = 0.
+\end{equation}
+Moreover, $\widetilde{g}_{\ell}$ is not identically zero on $B_{\delta}(0)$: otherwise $\partial_j \widetilde{g}_{\ell} \equiv 0$ on $B_{\delta}(0)$, so $\det D\widetilde{g} \equiv 0$, forcing $J = \det Dg \equiv 0$ on the nonempty open set $\iota(u_0 + B_{\delta}(0)) \subseteq U$ (as $\iota$ and $\Phi$ have nonvanishing Jacobian determinants), contradicting Lemma~\ref{lem:identity}(ii).
+
+Applying Lemma~\ref{lem:codim1}(i) to $\widetilde{g}_{\ell}$ yields $m \ge 1$, a holomorphic $q : B_{\delta}(0) \to \C$, and $u_* \in B_{\delta}(0)$ with $(u_*)_{\ell} = 0$ such that $\widetilde{g}_{\ell}(z) = z_{\ell}^m q(z)$ on $B_{\delta}(0)$ and $q(u_*) \ne 0$.
+
+\smallskip
+\noindent\emph{Subclaim.} Every $u_1 \in B_{\delta}(0) \cap B_{\eta}(0)$ with $(u_1)_{\ell} = 0$ and $q(u_1) \ne 0$ belongs to $\Omega'$.
+
+\emph{Proof of Subclaim.}
+Put $c_0 := \frac{1}{2}|q(u_1)| > 0$, and define $\alpha(z)$ by $\alpha_j(z) := \widetilde{g}_j(z)$ for $j < \ell$ and $\alpha_{\ell}(z) := z_{\ell}$.
+By~\eqref{eq:gtil-slice}, $\alpha(u_1) = u_1$ and $\partial_j \alpha_i(u_1) = \delta_{i,j}$ for $j < \ell$ while $\partial_{\ell} \alpha_{\ell}(u_1) = 1$, so $D\alpha(u_1)$ is upper-triangular with unit diagonal and $\det D\alpha(u_1) = 1 \ne 0$.
+By Lemma~\ref{lem:ift} and continuity of $q$ and $\widetilde{h}$ at $u_1$, choose a local holomorphic inverse $\beta$ of $\alpha$ around $u_1$ and small radii $r_1, \varepsilon > 0$ (with $B_{\varepsilon}(u_1) \subseteq B_{\eta}(0)$ and $\varepsilon < \frac{1}{2} c_0 r_1^m$) such that for all $t \in B_{\varepsilon}(u_1)$ and $|\zeta| \le r_1$, the point $z := \beta(t[\ell \mapsto \zeta])$ lies in $B_{\delta}(0)$ and satisfies $|q(z)| \ge c_0$, $\|\widetilde{h}(z)\| \le M$, $\widetilde{g}_j(z) = t_j$ for $j < \ell$, and $z_{\ell} = \zeta$, so $\widetilde{g}_{\ell}(z) = \zeta^m q(z)$.
+For any $t \in B_{\varepsilon}(u_1)$, since $|t_{\ell}| < \varepsilon < \frac{1}{2} c_0 r_1^m$, Lemma~\ref{lem:codim1}(ii) applied to $\zeta \mapsto q(\beta(t[\ell \mapsto \zeta]))$ produces $\zeta_0 \in \overline{B}_{r_1}(0)$ with $\zeta_0^m q(\beta(t[\ell \mapsto \zeta_0])) = t_{\ell}$.
+Setting $z_0 := \beta(t[\ell \mapsto \zeta_0])$ gives $\widetilde{g}(z_0) = t$, and hence $\|\widetilde{f}(t)\| = \|\widetilde{f}(\widetilde{g}(z_0))\| = \|\widetilde{h}(z_0)\| \le M$.
+Applying Lemma~\ref{lem:codim1}(iii) and the consistency property yields $u_1 \in B_{\varepsilon/2}(u_1) \subseteq \Omega'$. $\blacksquare$
+
+\smallskip
+To finish Step~4, if $q(0) \ne 0$, the Subclaim with $u_1 = 0$ immediately gives $0 \in \Omega'$.
+Suppose $q(0) = 0$; then $u_* \ne 0$ (as $q(u_*) \ne 0$).
+Choose $R_* > 1$ with $R_* \|u_*\| < \delta$, so $s \mapsto q(s u_*)$ is holomorphic on $\{|s| < R_*\}$ and nonzero at $s = 1$.
+By isolated zeros of one-variable holomorphic functions, there exists $r_s > 0$ with $r_s \|u_*\| < \min(\delta, \eta/2)$ such that $q(s u_*) \ne 0$ for all $|s| = r_s$.
+For every $s$ with $|s| = r_s$, we have $(s u_*)_{\ell} = 0$ and $s u_* \in B_{\delta}(0) \cap B_{\eta}(0)$, so $s u_* \in \Omega'$ by the Subclaim.
+By openness of $\Omega'$ and compactness of $\{|s| = r_s\}$, there exists $\sigma \in (0, \eta/2)$ such that $t + s u_* \in \Omega'$ for all $t \in B_{\sigma}(0)$ and $|s| = r_s$.
+Moreover, whenever $t \in B_{\sigma}(0)$ has $t_{\ell} \ne 0$ and $|s| \le r_s$, we have $\|t + s u_*\| \le \|t\| + r_s \|u_*\| < \eta$ and $(t + s u_*)_{\ell} = t_{\ell} \ne 0$, so $t + s u_* \in \Omega'$.
+Lemma~\ref{lem:line-cauchy} therefore produces a holomorphic $\widetilde{F}$ on $B_{\sigma}(0)$ agreeing with $\widetilde{f}$ on $B_{\sigma}(0) \cap \Omega'$, forcing $0 \in B_{\sigma}(0) \subseteq \Omega'$.
+
+This contradiction proves $\Ebad = \varnothing$, so $\Omega = V$ and $f$ is holomorphic on $V$.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:global} and Theorem~\ref{thm:main}]
+Taking $U = V = \C^n$ (which is open and connected, with $g(\C^n) = \C^n$ by surjectivity of $g$) in Theorem~\ref{thm:local} gives Corollary~\ref{cor:global}, and specializing further to $E = \C^n$ yields Theorem~\ref{thm:main}.
+\end{proof}
+
+\section{Sharpness Remarks and Lean 4 Formalization}\label{sec:remarks}
+
+\begin{remark}[Sharpness of the hypotheses]\label{rem:sharp}
+Each hypothesis of Theorem~\ref{thm:local} is essential:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=*,nosep]
+  \item \emph{Connectedness of $U$.} Without continuity of $f$, preconnectedness of $U$ cannot be dropped when $n \ge 2$.
+  Take the disconnected open set $U = \{z \in \C^2 : \re z_0 > 0\} \cup \{z \in \C^2 : \re z_0 < 0\}$, define $g : U \to \C^2$ by $g(z_0, z_1) = (z_0^3, z_0^3 z_1)$ for $\re z_0 > 0$ (whose image is $\C^* \times \C$, as $z_0 \mapsto z_0^3$ maps $\{\re z_0 > 0\}$ onto $\C^*$) and $g(z_0, z_1) = (0, z_1)$ for $\re z_0 < 0$, and define $f : \C^2 \to \C^2$ by $f(u, v) = (v^2/u, 0)$ for $u \ne 0$ and $f(0, v) = (0, 0)$.
+  Then $g(U) = \C^2$, $g$ is holomorphic on $U$, and $f \circ g$ equals $(z_0^3 z_1^2, 0)$ on $\{\re z_0 > 0\}$ and $(0, 0)$ on $\{\re z_0 < 0\}$ (hence is holomorphic on $U$), yet $f$ is unbounded near every $(0, v)$ with $v \ne 0$.
+  \item \emph{Surjectivity of $g$.} Even for connected $U = \C^2$ and dense image with codimension-$1$ complement, the blow-up map $g(x, y) = (x, xy) : \C^2 \to \C^2$ misses only $\{0\} \times \C^*$ while pulling back the same non-holomorphic map $f(u, v) = (v^2/u, 0)$ ($u \ne 0$), $f(0, v) = (0, 0)$ to the entire map $(x y^2, 0)$.
+  \item \emph{Complex analyticity.} In the real-analytic category, $g(x) = x^3 : \R \to \R$ is a real-analytic homeomorphism and $f(y) = y^{1/3}$ satisfies $f \circ g = \id_{\R}$, yet $f$ is not differentiable at $0$.
+\end{enumerate}
+\end{remark}
+
+\begin{remark}[Extension to unequal dimensions and complex manifolds]\label{rem:manifolds}
+The same argument extends to surjective holomorphic maps $g : X \to Y$ between arbitrary finite-dimensional second-countable complex manifolds with $X$ connected (and $f : Y \to E$ with $f \circ g$ holomorphic): covering $X$ by countably many coordinate charts (if $\dim X < \dim Y$, no surjective holomorphic map exists by Proposition~\ref{prop:strat} and Baire category), the generic rank equals $n = \dim Y$, smooth local $n$-dimensional slices supply local holomorphic right inverses off the critical locus, and in Step~4 restricting along a transverse one-dimensional complex curve through $x_0$ on which $\widetilde{g}_{\ell} \not\equiv 0$ reproduces the factorization $\widetilde{g}_{\ell} = z_{\ell}^m q$ verbatim.
+\end{remark}
+
+\subsection*{Formal verification in Lean~4}
+All results of Sections~\ref{sec:intro}--\ref{sec:main} are formally verified in Lean~4 against Mathlib in the self-contained 3,671-line module \lcode{Mathoverflow501336.lean} (namespace \lcode{Mathoverflow501336}), using 19 targeted Mathlib imports and paired with the 47-line specification \lcode{Challenge.lean} (which introduces zero custom definitions) for mechanical verification by \lcode{comparator}.
+The development contains zero \lcode{sorry}, zero custom axioms, zero \lcode{decide} or \lcode{native\_decide} invocations, and zero heartbeat-limit overrides; \lcode{\#print axioms} confirms that all three exported theorems depend strictly on \lcode{propext}, \lcode{Classical.choice}, and \lcode{Quot.sound}.
+Table~\ref{tab:lean} lists the declaration-level alignment.
+
+\begin{table}[htb]
+\centering
+\caption{Correspondence between paper results and Lean~4 declarations in \lcode{Mathoverflow501336.lean}.}\label{tab:lean}
+\small
+\begin{tabular}{@{}llr@{}}
+\toprule
+Paper reference & Lean~4 declaration (\lcode{Mathoverflow501336.*}) & Line \\
+\midrule
+Lemma~\ref{lem:cauchy-smooth}(i) & \lcode{norm\_fderiv\_le\_of\_ball\_bound} & 79 \\
+Lemma~\ref{lem:cauchy-smooth}(ii) & \lcode{differentiableOn\_circleIntegral\_param} & 232 \\
+Lemma~\ref{lem:cauchy-smooth}(iii) & \lcode{holomorphic\_contDiffOn} & 418 \\
+Lemma~\ref{lem:identity}(i) & \lcode{eqOn\_zero\_of\_forall\_iterPartial\_zero} & 497 \\
+Lemma~\ref{lem:identity}(ii) & \lcode{exists\_tendsto\_ne\_zero} & 601 \\
+Lemma~\ref{lem:ift} & \lcode{LocalBihol}, \lcode{exists\_localBihol\_of\_det\_ne\_zero} & 630, 803 \\
+Lemma~\ref{lem:zeroset} & \lcode{countable\_subcover}, \lcode{cover\_zeroSet} & 923, 943 \\
+Definition~\ref{def:rankchart} & \lcode{RankChart}, \lcode{RankChart.compactSet} & 1291, 1309 \\
+Proposition~\ref{prop:strat} & \lcode{cover\_slice\_by\_rankCharts} & 1340 \\
+Corollary~\ref{cor:jac-nonzero} & \lcode{exists\_jacDet\_ne\_zero} & 2185 \\
+Lemma~\ref{lem:codim2} & \lcode{extend\_codim\_two} & 2266 \\
+Lemma~\ref{lem:codim1}(i)--(ii) & \lcode{factor\_last\_pow}, \lcode{exists\_root\_pow\_mul} & 2579, 2687 \\
+Lemma~\ref{lem:codim1}(iii) & \lcode{extend\_bounded\_codim\_one} & 2725 \\
+Lemma~\ref{lem:line-cauchy} & \lcode{extend\_line\_cauchy} & 2864 \\
+Theorem~\ref{thm:local} & \lcode{differentiableOn\_of\_comp\_surjective} & 2956 \\
+Corollary~\ref{cor:global} & \lcode{differentiable\_of\_comp\_surjective} & 3628 \\
+Theorem~\ref{thm:main} & \lcode{mathoverflow\_501336} & 3639 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Acknowledgments}
+Proof discovery, Lean~4 formalization, and manuscript preparation were carried out collaboratively by the first author and Gemini (Google DeepMind), with every theorem independently verified by the Lean~4 kernel and \lcode{comparator}.
+
+\begin{thebibliography}{99}
+
+\bibitem{MO501336}
+AlexVIM, \emph{Composition of two functions is holomorphic and second is holomorphic then first is holomorphic}, MathOverflow question~501336 (2025), \url{https://mathoverflow.net/questions/501336} (cross-posted as Mathematics Stack Exchange question~5100513, \url{https://math.stackexchange.com/questions/5100513}).
+
+\bibitem{AndreottiHolm1977}
+A.~Andreotti and P.~Holm, \emph{Quasianalytic and parametric spaces}, in \emph{Real and Complex Singularities} (Proc.\ Ninth Nordic Summer School, Oslo, 1976), Sijthoff and Noordhoff, Alphen aan den Rijn, 1977, pp.~13--97.
+
+\bibitem{AndreottiNorguet1967}
+A.~Andreotti and F.~Norguet, \emph{La convexit\'e holomorphe dans l'espace analytique des cycles d'une vari\'et\'e alg\'ebrique}, Ann.\ Scuola Norm.\ Sup.\ Pisa Cl.\ Sci.\ (3) \textbf{21} (1967), 31--82.
+
+\bibitem{BierstoneMilman1982}
+E.~Bierstone and P.~D.~Milman, \emph{Composite differentiable functions}, Ann.\ of Math.\ (2) \textbf{116} (1982), no.~3, 549--568.
+
+\bibitem{EakinHarris1977}
+P.~M.~Eakin and G.~A.~Harris, \emph{When $\Phi(f)$ is convergent implies $f$ is convergent}, Math.\ Ann.\ \textbf{229} (1977), no.~3, 201--210.
+
+\bibitem{Gabrielov1973}
+A.~M.~Gabrielov, \emph{Formal relations between analytic functions}, Izv.\ Akad.\ Nauk SSSR Ser.\ Mat.\ \textbf{37} (1973), 1056--1090.
+
+\bibitem{GrauertRemmert1984}
+H.~Grauert and R.~Remmert, \emph{Coherent Analytic Sheaves}, Grundlehren der mathematischen Wissenschaften, vol.~265, Springer-Verlag, Berlin, 1984.
+
+\bibitem{Jelonek1993}
+Z.~Jelonek, \emph{The set of points at which a polynomial map is not proper}, Ann.\ Polon.\ Math.\ \textbf{58} (1993), no.~3, 259--266.
+
+\bibitem{KaupKaup1983}
+L.~Kaup and B.~Kaup, \emph{Holomorphic Functions of Several Variables}, De Gruyter Studies in Mathematics, vol.~3, Walter de Gruyter, Berlin, 1983.
+
+\bibitem{Remmert1957}
+R.~Remmert, \emph{Holomorphe und meromorphe Abbildungen komplexer R\"aume}, Math.\ Ann.\ \textbf{133} (1957), 328--370.
+
+\end{thebibliography}
+
+\end{document}

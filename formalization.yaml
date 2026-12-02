@@ -1,0 +1,115 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Holomorphicity of a Left Factor Through a Surjective Holomorphic Map (MathOverflow 501336)"
+  description: >-
+    Unconditional Lean 4 resolution of MathOverflow question 501336 (October
+    2025; cross-posted as Mathematics Stack Exchange question 5100513), with
+    companion AMS LaTeX paper in paper/mathoverflow_501336.tex. Proves for every
+    dimension n >= 0 that if g : C^n -> C^n is holomorphic and surjective (with
+    no openness, properness, or finiteness assumption) and f : C^n -> C^n is an
+    arbitrary function (with no a priori continuity, local boundedness, or
+    measurability assumption) such that f o g is holomorphic, then f is
+    holomorphic; more generally, establishes the local theorem for surjective
+    holomorphic maps g : U -> V between open subsets of C^n with U preconnected
+    and arbitrary maps f : V -> E into any complex Banach space E.
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.CV"]
+  msc2020: ["32A10", "32H02", "32D20"]
+
+sources:
+  - title: "Holomorphicity of a Left Factor Through a Surjective Holomorphic Map: A Resolution of MathOverflow Question 501336"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/mathoverflow_501336.tex"
+    relationship: "other"
+    note: "Original self-contained proof combining holomorphic constant-rank Lindelof stratification, Baire category isolation, Hartogs and Riemann removable-singularity extension, and dense-complement approximation, presented with its standalone AMS LaTeX exposition (paper/mathoverflow_501336.tex, paper/mathoverflow_501336.pdf)."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Composition of two functions is holomorphic and second is holomorphic then first is holomorphic"
+    contributors:
+      - name: "AlexVIM"
+        role: "problem-proposer"
+    id: "https://mathoverflow.net/questions/501336"
+    type: "web post"
+    location: "https://mathoverflow.net/questions/501336"
+    relationship: "background"
+    note: "MathOverflow question 501336 (October 2025; cross-posted as Mathematics Stack Exchange question 5100513) asking whether holomorphicity and surjectivity of g : C^n -> C^n together with holomorphicity of f o g force f : C^n -> C^n to be holomorphic."
+    license: "CC-BY-SA-4.0"
+    author_endorsement: "not-contacted"
+  - title: "Holomorphic Functions of Several Variables"
+    authors:
+      - "Ludger Kaup"
+      - "Burchard Kaup"
+    type: "book"
+    location: "De Gruyter Studies in Mathematics 3, Walter de Gruyter, Berlin, 1983"
+    relationship: "background"
+    note: "Classical several-complex-variables background on holomorphic mappings, the holomorphic inverse function and constant-rank theorems, and Riemann and Hartogs extension theorems."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+
+status:
+  scope: >-
+    Complete, self-contained, unconditional affirmative resolution of
+    MathOverflow question 501336 in every dimension n >= 0 without continuity or
+    boundedness hypotheses on f and without openness, properness, or
+    quasi-finiteness hypotheses on g (strictly subsuming the proposer's
+    continuous/quasi-finite-polynomial special case), together with the general
+    local connected-domain and complex-Banach-valued generalizations.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system performing mathematical proof discovery, self-contained multivariate complex-analytic Lean 4 formalization against Mathlib, independent referee and comparator auditing, and companion LaTeX paper authoring."
+      cost:
+        wall_time: "approximately 75 minutes end-to-end"
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from MathOverflow question 501336; formalized using core Mathlib Differentiable and DifferentiableOn definitions without custom definitions, sorry, decide, native_decide, maxHeartbeats overrides, or non-standard axioms."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents discovered the Baire-stratification and two-stage codimension-1 removable-singularity proof, wrote Mathoverflow501336.lean, and prepared paper/mathoverflow_501336.tex."
+
+fidelity:
+  divergences: "none known"
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and comparator against a 47-line Challenge.lean using zero custom definitions (zero sorry, zero decide or native_decide, zero maxHeartbeats overrides, strictly standard axioms propext, Classical.choice, Quot.sound), verbatim fidelity audit against MathOverflow question 501336, and programmatic declaration-level alignment check against paper/mathoverflow_501336.tex."
+
+alignment:
+  namespace: "Mathoverflow501336"
+  statements:
+    - source: "Theorem 1.1 (paper/mathoverflow_501336.tex); affirmative resolution of MathOverflow 501336"
+      lean: "Mathoverflow501336.mathoverflow_501336"
+      module: "Mathoverflow501336"
+      status: "proved"
+      note: "Proves that for all n : Nat and f, g : (Fin n -> C) -> (Fin n -> C), if g is holomorphic and surjective and f o g is holomorphic, then f is holomorphic."
+    - source: "Corollary 1.3 (paper/mathoverflow_501336.tex); global Banach-valued holomorphic left-factor theorem"
+      lean: "Mathoverflow501336.differentiable_of_comp_surjective"
+      module: "Mathoverflow501336"
+      status: "proved"
+      note: "Proves Differentiable C f for any map f : (Fin n -> C) -> E into any complete complex normed space E when g : (Fin n -> C) -> (Fin n -> C) is holomorphic and surjective and f o g is holomorphic."
+    - source: "Theorem 1.2 (paper/mathoverflow_501336.tex); local connected-domain holomorphic left-factor theorem"
+      lean: "Mathoverflow501336.differentiableOn_of_comp_surjective"
+      module: "Mathoverflow501336"
+      status: "proved"
+      note: "Proves DifferentiableOn C f V for open sets U, V in C^n with U preconnected, g holomorphic on U with g '' U = V, and f : C^n -> E into any complete complex normed space E with f o g holomorphic on U."
+
+acknowledgements: "Built with Lean 4 and Mathlib by the mathlib community. Problem statement sourced from MathOverflow question 501336 (asked by AlexVIM)."
